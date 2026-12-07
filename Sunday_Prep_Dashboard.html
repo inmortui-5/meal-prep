@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sunday Prep" />
+  <title>Sunday Prep Dashboard</title>
+
+  <!-- Fonts: Inter for crisp legibility, JetBrains Mono for kitchen timers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            kitchen: {
+              bg: '#131513',
+              card: '#1C201C',
+              elevated: '#232823',
+              border: '#2C322C',
+              text: '#F2F4F0',
+              muted: '#9AA396',
+              sage: '#7FA06B',
+              sageDark: '#2A3824',
+              amber: '#E09F5A',
+              amberDark: '#3A2B1B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base dark kitchen styling & smooth scrolling */
+    html, body {
+      background-color: #131513;
+      color: #F2F4F0;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Subtle pulse animation for finished timers */
+    @keyframes amberPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(224, 159, 90, 0.55);
+        border-color: #E09F5A;
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(224, 159, 90, 0);
+        border-color: #F4C084;
+      }
+    }
+    .timer-finished-pulse {
+      animation: amberPulse 1.4s infinite ease-in-out;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #131513;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2C322C;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-kitchen-sage/30 selection:text-kitchen-text pb-12">
+
+  <!-- =========================================================
+       TOP HEADER BAR
+       ========================================================= -->
+  <header class="sticky top-0 z-30 bg-kitchen-bg/95 backdrop-blur-md border-b border-kitchen-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
+      <!-- Top Row: Title, Date/Week Badge, Utility Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-kitchen-sageDark border border-kitchen-sage/40 flex items-center justify-center text-kitchen-sage shrink-0">
+              <!-- Pot / Prep Icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12h20"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><path d="M9 12V7a3 3 0 0 1 6 0v5"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-kitchen-text leading-tight">Sunday Prep Dashboard</h1>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span id="live-date" class="text-xs text-kitchen-muted font-medium"></span>
+                <span id="auto-week-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-kitchen-sageDark text-kitchen-sage border border-kitchen-sage/30"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Utility Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Keep Screen Awake Toggle -->
+          <button id="wakelock-btn" type="button" onclick="toggleWakeLock()"
+            class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border border-kitchen-border bg-kitchen-card hover:bg-kitchen-elevated text-kitchen-muted flex items-center gap-2 transition-colors">
+            <span id="wakelock-dot" class="w-2 h-2 rounded-full bg-kitchen-muted/50"></span>
+            <span id="wakelock-label">Keep Awake</span>
+          </button>
+
+          <!-- + Custom Timer Button -->
+          <button type="button" onclick="openCustomTimerModal()"
+            class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-kitchen-amber/40 bg-kitchen-amberDark/60 hover:bg-kitchen-amberDark text-kitchen-amber flex items-center gap-1.5 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M12 2v2"/>
+            </svg>
+            <span>+ Timer</span>
+          </button>
+
+          <!-- Reset Prep Button -->
+          <button type="button" onclick="openResetConfirmModal()"
+            class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border border-kitchen-border bg-kitchen-card hover:bg-kitchen-elevated text-kitchen-muted hover:text-kitchen-text flex items-center gap-1.5 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+            </svg>
+            <span>Reset Prep</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Large Pill Navigation Tabs -->
+      <nav id="week-tabs" class="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Meal Prep Weeks">
+        <!-- Rendered by JS -->
+      </nav>
+    </div>
+
+    <!-- =========================================================
+         STICKY ACTIVE TIMERS BAR (Shown when 1+ timers active/done)
+         ========================================================= -->
+    <div id="active-timers-bar" class="hidden border-t border-kitchen-border bg-kitchen-elevated/95 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5">
+        <div class="flex items-center gap-2 mb-1.5">
+          <span class="w-2 h-2 rounded-full bg-kitchen-amber animate-pulse"></span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-kitchen-amber">Active Kitchen Timers</span>
+        </div>
+        <div id="active-timers-list" class="flex flex-wrap gap-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN TWO-COLUMN WORKSPACE (60% Left / 40% Right on iPad)
+       ========================================================= -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (60% -> 7 of 12 cols): Sunday Prep Steps / Weekend Meals -->
+      <section class="lg:col-span-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="left-section-title" class="text-lg sm:text-xl font-bold text-kitchen-text"></h2>
+            <p id="left-section-subtitle" class="text-xs sm:text-sm text-kitchen-muted mt-0.5"></p>
+          </div>
+          <!-- Progress Pill -->
+          <div id="step-progress-pill" class="px-3 py-1.5 rounded-full bg-kitchen-card border border-kitchen-border text-xs font-semibold text-kitchen-sage">
+            0 / 0 done
+          </div>
+        </div>
+
+        <!-- Weekend Sub-Toggle (only visible on Weekend tab) -->
+        <div id="weekend-subtoggle" class="hidden p-1.5 rounded-2xl bg-kitchen-card border border-kitchen-border grid grid-cols-2 gap-1.5">
+          <button id="wknd-btn-a" type="button" onclick="setWeekendOption('optionA')"
+            class="min-h-[44px] rounded-xl text-sm font-semibold transition-all">
+            Option A: Fresh &amp; Hot
+          </button>
+          <button id="wknd-btn-b" type="button" onclick="setWeekendOption('optionB')"
+            class="min-h-[44px] rounded-xl text-sm font-semibold transition-all">
+            Option B: Freezer Buffer
+          </button>
+        </div>
+
+        <!-- Steps Container -->
+        <div id="steps-container" class="space-y-3.5">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (40% -> 5 of 12 cols): Box Assembly, Oats Topping, Daily Basics -->
+      <aside class="lg:col-span-5 space-y-4">
+
+        <!-- 1L Box Assembly Card (Hidden on Weekend tab) -->
+        <div id="assembly-card" class="rounded-2xl bg-kitchen-card border border-kitchen-border overflow-hidden">
+          <div class="px-5 py-4 border-b border-kitchen-border flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-kitchen-text">1L Box Assembly (10 Boxes)</h2>
+              <p class="text-xs text-kitchen-muted">Tap each group as you pack it</p>
+            </div>
+            <span id="box-progress-pill" class="px-2.5 py-1 rounded-full bg-kitchen-elevated border border-kitchen-border text-xs font-semibold text-kitchen-sage">
+              0 / 10 boxes
+            </span>
+          </div>
+          <div id="assembly-list" class="divide-y divide-kitchen-border">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- This Week's Oats Topping Card (Hidden on Weekend tab) -->
+        <div id="oats-card" class="rounded-2xl bg-kitchen-card border border-kitchen-border p-4 sm:p-5">
+          <div class="flex items-center gap-2.5 mb-2">
+            <span class="w-7 h-7 rounded-lg bg-kitchen-sageDark text-kitchen-sage flex items-center justify-center text-sm">🥣</span>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-kitchen-sage">This Week's Oats Topping</h3>
+          </div>
+          <p id="oats-topping-text" class="text-sm sm:text-base text-kitchen-text leading-relaxed"></p>
+        </div>
+
+        <!-- Collapsible Daily Basics & Fridge Rules Card -->
+        <div class="rounded-2xl bg-kitchen-card border border-kitchen-border overflow-hidden">
+          <button type="button" onclick="toggleDailyBasics()"
+            class="w-full min-h-[52px] px-5 py-3.5 flex items-center justify-between text-left hover:bg-kitchen-elevated/60 transition-colors">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-kitchen-elevated border border-kitchen-border text-kitchen-muted flex items-center justify-center text-sm">❄️</span>
+              <span class="text-sm sm:text-base font-bold text-kitchen-text">Daily Basics &amp; Fridge Rules</span>
+            </div>
+            <svg id="basics-chevron" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-kitchen-muted transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+          <div id="basics-content" class="hidden px-5 pb-5 pt-1 border-t border-kitchen-border space-y-3 text-sm text-kitchen-muted leading-relaxed">
+            <div>
+              <span class="font-semibold text-kitchen-text">Overnight Oats (2 mins night before):</span>
+              60g oats + 200g Skyr + 200ml milk + this week's toppings.
+            </div>
+            <div>
+              <span class="font-semibold text-kitchen-text">Afternoon Snack:</span>
+              120g cottage cheese (salt &amp; pepper) + 2 boiled eggs from your Sunday batch.
+            </div>
+            <div>
+              <span class="font-semibold text-kitchen-text">Fridge Rule:</span>
+              Eat salmon, prawns, and cold chicken boxes <strong class="text-kitchen-text">Mon–Wed</strong>. Leave tinned mackerel/tuna in the cupboard and assemble fresh <strong class="text-kitchen-text">Thu/Fri</strong> (or freeze 2 hot boxes on Sunday for the weekend).
+            </div>
+            <div>
+              <span class="font-semibold text-kitchen-text">Reheating:</span>
+              Pull out any cold divider first. Crack the lid and microwave <strong class="text-kitchen-text">2.5–3 mins</strong> (add a splash of water to pasta/rice if dry).
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Settings / Reset Calibrated Times -->
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-kitchen-muted px-1">
+          <span>Custom timer defaults save automatically to this iPad.</span>
+          <button type="button" onclick="openResetDefaultsModal()"
+            class="underline underline-offset-4 hover:text-kitchen-amber transition-colors py-2">
+            Reset All Default Times
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       MODAL: + CUSTOM TIMER
+       ========================================================= -->
+  <div id="custom-timer-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-kitchen-card border border-kitchen-border p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-kitchen-text">New Custom Timer</h3>
+        <button type="button" onclick="closeCustomTimerModal()" class="w-10 h-10 rounded-xl bg-kitchen-elevated text-kitchen-muted hover:text-kitchen-text flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label for="custom-timer-label" class="block text-xs font-semibold uppercase tracking-wider text-kitchen-muted mb-1.5">Label</label>
+          <input id="custom-timer-label" type="text" placeholder="e.g. Air Fryer Batch 2" value="Kitchen Timer"
+            class="w-full min-h-[46px] px-3.5 rounded-xl bg-kitchen-bg border border-kitchen-border text-kitchen-text focus:outline-none focus:border-kitchen-sage" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="custom-timer-mins" class="block text-xs font-semibold uppercase tracking-wider text-kitchen-muted mb-1.5">Minutes</label>
+            <input id="custom-timer-mins" type="number" min="0" max="180" value="10"
+              class="w-full min-h-[46px] px-3.5 rounded-xl bg-kitchen-bg border border-kitchen-border text-kitchen-text font-mono text-lg focus:outline-none focus:border-kitchen-sage" />
+          </div>
+          <div>
+            <label for="custom-timer-secs" class="block text-xs font-semibold uppercase tracking-wider text-kitchen-muted mb-1.5">Seconds</label>
+            <input id="custom-timer-secs" type="number" min="0" max="59" value="0"
+              class="w-full min-h-[46px] px-3.5 rounded-xl bg-kitchen-bg border border-kitchen-border text-kitchen-text font-mono text-lg focus:outline-none focus:border-kitchen-sage" />
+          </div>
+        </div>
+        <!-- Quick Presets -->
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="setCustomModalPreset(3,0)" class="px-3 py-2 rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs font-mono text-kitchen-text hover:border-kitchen-sage">3m</button>
+          <button type="button" onclick="setCustomModalPreset(5,0)" class="px-3 py-2 rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs font-mono text-kitchen-text hover:border-kitchen-sage">5m</button>
+          <button type="button" onclick="setCustomModalPreset(10,0)" class="px-3 py-2 rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs font-mono text-kitchen-text hover:border-kitchen-sage">10m</button>
+          <button type="button" onclick="setCustomModalPreset(15,0)" class="px-3 py-2 rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs font-mono text-kitchen-text hover:border-kitchen-sage">15m</button>
+          <button type="button" onclick="setCustomModalPreset(20,0)" class="px-3 py-2 rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs font-mono text-kitchen-text hover:border-kitchen-sage">20m</button>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="closeCustomTimerModal()"
+            class="flex-1 min-h-[48px] rounded-xl bg-kitchen-elevated border border-kitchen-border text-sm font-semibold text-kitchen-muted hover:text-kitchen-text">
+            Cancel
+          </button>
+          <button type="button" onclick="startCustomTimerFromModal()"
+            class="flex-1 min-h-[48px] rounded-xl bg-kitchen-amber text-kitchen-bg text-sm font-bold hover:brightness-110 transition">
+            Start Timer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: CONFIRMATION DIALOG (Replaces confirm())
+       ========================================================= -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-kitchen-card border border-kitchen-border p-5 sm:p-6 shadow-2xl">
+      <h3 id="confirm-modal-title" class="text-lg font-bold text-kitchen-text mb-2"></h3>
+      <p id="confirm-modal-desc" class="text-sm text-kitchen-muted mb-5 leading-relaxed"></p>
+      <div class="flex gap-2.5">
+        <button type="button" onclick="closeConfirmModal()"
+          class="flex-1 min-h-[46px] rounded-xl bg-kitchen-elevated border border-kitchen-border text-sm font-semibold text-kitchen-muted hover:text-kitchen-text">
+          Cancel
+        </button>
+        <button id="confirm-modal-action" type="button"
+          class="flex-1 min-h-[46px] rounded-xl bg-kitchen-amber text-kitchen-bg text-sm font-bold hover:brightness-110">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TOAST NOTIFICATION
+       ========================================================= -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-3 transition-all duration-200">
+    <div id="toast-msg" class="px-4 py-2.5 rounded-xl bg-kitchen-elevated border border-kitchen-sage/50 text-sm font-medium text-kitchen-text shadow-xl"></div>
+  </div>
+
+  <!-- =========================================================
+       APPLICATION LOGIC
+       ========================================================= -->
+  <script>
+    // =========================================================================
+    // 1. MEAL PREP DATA (3-Week Rotation + Weekend Options)
+    // =========================================================================
+    const PREP_DATA = {
+      week1: {
+        id: 'week1',
+        tabLabel: 'Week 1: Italian',
+        title: 'Week 1: Italian & Herb',
+        subtitle: 'Sunday Prep (~40 mins) • 1 pot, 1 air fryer',
+        oatsTopping: 'Handful of frozen mixed berries + 1 tbsp 100% peanut butter.',
+        steps: [
+          {
+            id: 'w1_s1',
+            title: 'Boil the eggs',
+            desc: 'Put all 12 eggs in a pot of boiling water for 8–9 mins. Drain, run under cold tap water for 1 min, and store unpeeled in the fridge.',
+            timers: [{ id: 'w1_eggs', label: 'Eggs (Boil)', defaultSec: 9 * 60 }]
+          },
+          {
+            id: 'w1_s2',
+            title: 'Cook the chicken',
+            desc: 'Cut 1kg chicken breast into bite-sized chunks (or leave whole and slice after). Toss with 1 tbsp olive oil, salt, pepper, and 1 tsp garlic powder. Air-fry at 190°C for 16–18 mins, shaking halfway. (If using extra raw chicken instead of cooked packs, air-fry that batch next.)',
+            timers: [{ id: 'w1_chicken', label: 'Air Fryer Chicken (190°C)', defaultSec: 17 * 60 }]
+          },
+          {
+            id: 'w1_s3',
+            title: 'Boil pasta + broccoli together',
+            desc: 'Boil 350–400g penne/fusilli in salted water (~10 mins total). With 3 mins left, throw 4 large handfuls of frozen broccoli into the same pot. Scoop out half a mug of hot pasta water before draining.',
+            timers: [
+              { id: 'w1_pasta1', label: 'Pasta (Before Broccoli)', defaultSec: 7 * 60 },
+              { id: 'w1_pasta2', label: 'Pasta + Broccoli Finish', defaultSec: 3 * 60 }
+            ]
+          },
+          {
+            id: 'w1_s4',
+            title: 'Make creamy pesto sauce',
+            desc: 'Drain pasta and broccoli and return to warm pot (hob off). Stir in 1 tub (300g) cottage cheese, 3–4 tbsp pesto, and splashes of hot pasta water until smooth. Stir in the cooked chicken.',
+            timers: []
+          },
+          {
+            id: 'w1_s5',
+            title: 'Cook the salmon',
+            desc: 'Brush 2 salmon fillets with olive oil, salt, and pepper. Air-fry at 190°C for 10–12 mins (no need to wash the basket).',
+            timers: [{ id: 'w1_salmon', label: 'Air Fryer Salmon (190°C)', defaultSec: 11 * 60 }]
+          }
+        ],
+        boxes: [
+          {
+            id: 'w1_b1',
+            count: 4,
+            name: 'Creamy Chicken Pesto',
+            protein: '~55g',
+            main: 'Pasta, broccoli & creamy pesto chicken mix',
+            divider: 'None',
+            tag: null
+          },
+          {
+            id: 'w1_b2',
+            count: 2,
+            name: 'Lemon-Herb Salmon & Rice',
+            protein: '~42g',
+            main: '½ pouch basmati rice + handful spinach + 1 salmon fillet',
+            divider: 'Lemon wedge',
+            tag: null
+          },
+          {
+            id: 'w1_b3',
+            count: 2,
+            name: 'Cold Chicken & Chickpea',
+            protein: '~52g',
+            main: '180g cooked chicken + ½ tin drained chickpeas + spinach',
+            divider: 'Halved cherry tomatoes + cucumber (olive oil + lemon before eating)',
+            tag: null
+          },
+          {
+            id: 'w1_b4',
+            count: 2,
+            name: 'Mackerel, Beans & Rice',
+            protein: '~45g',
+            main: '1 tin drained mackerel + ½ tin cannellini beans + ½ pouch rice',
+            divider: '2 peeled boiled eggs + cherry tomatoes + black pepper',
+            tag: 'Make Thu/Fri'
+          }
+        ]
+      },
+
+      week2: {
+        id: 'week2',
+        tabLabel: 'Week 2: BBQ & Mex',
+        title: 'Week 2: Smoky BBQ & Tex-Mex',
+        subtitle: 'Sunday Prep (~35–40 mins) • High-protein Mac & Fajita bowls',
+        oatsTopping: 'Pinch of cinnamon + diced apple (or frozen berries) + 1 tbsp pumpkin seeds.',
+        steps: [
+          {
+            id: 'w2_s1',
+            title: 'Boil the eggs',
+            desc: 'Boil all 12 eggs for 8–9 mins, cool under cold water, store unpeeled in the fridge.',
+            timers: [{ id: 'w2_eggs', label: 'Eggs (Boil)', defaultSec: 9 * 60 }]
+          },
+          {
+            id: 'w2_s2',
+            title: 'Cook the fajita chicken',
+            desc: 'Toss 500g chicken breast with 1 tbsp olive oil, 1 tsp cumin, 1 tsp smoked paprika, and salt. Air-fry at 190°C for 16–18 mins, flipping halfway.',
+            timers: [{ id: 'w2_chicken', label: 'Fajita Chicken (190°C)', defaultSec: 17 * 60 }]
+          },
+          {
+            id: 'w2_s3',
+            title: 'Cook the pulled pork',
+            desc: 'Cook the 400g Lidl pulled pork pack per packet instructions (usually 20–25 mins) and shred with two forks.',
+            timers: [{ id: 'w2_pork', label: 'Pulled Pork', defaultSec: 22 * 60 }]
+          },
+          {
+            id: 'w2_s4',
+            title: 'Boil macaroni + peas',
+            desc: 'Boil 350–400g macaroni in salted water (~8–9 mins). Throw 3–4 handfuls of frozen peas into the pot for the last 2 mins, then drain.',
+            timers: [
+              { id: 'w2_mac1', label: 'Macaroni (Before Peas)', defaultSec: 7 * 60 },
+              { id: 'w2_mac2', label: 'Macaroni + Peas Finish', defaultSec: 2 * 60 }
+            ]
+          },
+          {
+            id: 'w2_s5',
+            title: 'Make high-protein mac sauce',
+            desc: 'Hob on lowest heat. Return drained macaroni & peas to pot and stir in 1.5 tubs (450g) cottage cheese, ~150g grated cheddar, splash of milk, 1 tsp garlic powder, and pinch of smoked paprika until melted and smooth. Fold in pulled pork and its BBQ sauce.',
+            timers: []
+          }
+        ],
+        boxes: [
+          {
+            id: 'w2_b1',
+            count: 4,
+            name: 'BBQ Pulled Pork Mac & Cheese',
+            protein: '~48–50g',
+            main: 'Macaroni, peas & pulled pork mix',
+            divider: 'None',
+            tag: null
+          },
+          {
+            id: 'w2_b2',
+            count: 2,
+            name: 'Fajita Chicken & Rice',
+            protein: '~55g',
+            main: '½ pouch brown rice + ½ tin black beans + frozen sliced peppers + half fajita chicken',
+            divider: '2 tbsp Skyr + diced cherry tomatoes + squeeze of lime',
+            tag: null
+          },
+          {
+            id: 'w2_b3',
+            count: 2,
+            name: 'Chilli-Lime Prawns & Rice',
+            protein: '~40–42g',
+            main: '½ pouch brown rice + spinach + 1 pack (165g) cooked prawns (or air-fried salmon 10–12m)',
+            divider: 'Lime wedge + pinch of chilli flakes',
+            tag: null
+          },
+          {
+            id: 'w2_b4',
+            count: 2,
+            name: 'Tuna, Sweetcorn & Egg',
+            protein: '~46g',
+            main: '1 tin drained tuna + ½ pouch brown rice + frozen sweetcorn',
+            divider: '2 boiled eggs + squeeze of lime + chilli flakes',
+            tag: 'Make Thu/Fri'
+          }
+        ]
+      },
+
+      week3: {
+        id: 'week3',
+        tabLabel: 'Week 3: Soy & Ginger',
+        title: 'Week 3: Ginger, Soy & Sesame',
+        subtitle: 'Sunday Prep (~35 mins) • Peak chicken-rice & fish week',
+        oatsTopping: 'Handful of frozen mango (or berries) + 1 tbsp peanut butter + tiny pinch of salt.',
+        steps: [
+          {
+            id: 'w3_s1',
+            title: 'Boil the eggs',
+            desc: 'Boil all 12 eggs for 8–9 mins, cool under cold water, store unpeeled in the fridge.',
+            timers: [{ id: 'w3_eggs', label: 'Eggs (Boil)', defaultSec: 9 * 60 }]
+          },
+          {
+            id: 'w3_s2',
+            title: 'Cook the chicken thighs',
+            desc: 'Toss 1kg boneless skinless chicken thighs with 2 tbsp soy sauce, 1 tsp ground ginger, 1 tsp garlic powder, and 1 tbsp oil. Air-fry at 190°C for 18–20 mins, shaking halfway.',
+            timers: [{ id: 'w3_thighs', label: 'Chicken Thighs (190°C)', defaultSec: 19 * 60 }]
+          },
+          {
+            id: 'w3_s3',
+            title: 'Cook the salmon',
+            desc: 'Brush 2 salmon fillets with 1 tbsp soy sauce and pinch of ginger. Air-fry at 190°C for 10–12 mins.',
+            timers: [{ id: 'w3_salmon', label: 'Soy Salmon (190°C)', defaultSec: 11 * 60 }]
+          },
+          {
+            id: 'w3_s4',
+            title: 'Mix cold satay sauce',
+            desc: 'Stir 2 tbsp peanut butter + 1 tbsp soy sauce + squeeze of lime + 2–3 tbsp warm tap water until smooth and pourable.',
+            timers: []
+          },
+          {
+            id: 'w3_s5',
+            title: 'Cool rice for satay boxes',
+            desc: 'Microwave 1 pouch jasmine rice for 2 mins and let cool before packing cold satay boxes.',
+            timers: [{ id: 'w3_rice', label: 'Microwave Jasmine Rice', defaultSec: 2 * 60 }]
+          }
+        ],
+        boxes: [
+          {
+            id: 'w3_b1',
+            count: 4,
+            name: 'Soy-Ginger Chicken & Rice',
+            protein: '~52g',
+            main: '½ pouch jasmine rice + frozen broccoli & peas + ¼ sliced chicken thighs',
+            divider: 'Sliced cucumber + drizzle toasted sesame oil',
+            tag: null
+          },
+          {
+            id: 'w3_b2',
+            count: 2,
+            name: 'Sesame Salmon & Rice',
+            protein: '~44g',
+            main: '½ pouch jasmine rice + spinach + 1 salmon fillet',
+            divider: 'Lime wedge + chilli flakes',
+            tag: null
+          },
+          {
+            id: 'w3_b3',
+            count: 2,
+            name: 'Cold "Satay" Chicken & Rice',
+            protein: '~54g',
+            main: 'Cooled jasmine rice (½ pouch) + 180g cooked chicken + spinach',
+            divider: 'Half satay sauce + sliced cucumber',
+            tag: null
+          },
+          {
+            id: 'w3_b4',
+            count: 2,
+            name: 'Chilli Mackerel & Egg Rice',
+            protein: '~48g',
+            main: '1 tin drained mackerel + ½ pouch jasmine rice + frozen peas',
+            divider: '2 boiled eggs + splash of soy sauce + chilli flakes',
+            tag: 'Make Thu/Fri'
+          }
+        ]
+      },
+
+      weekend: {
+        id: 'weekend',
+        tabLabel: 'Weekend',
+        optionA: {
+          title: 'Weekend Option A: Fresh & Hot',
+          subtitle: '10–20 min fresh cooks for when you are eating at home',
+          steps: [
+            {
+              id: 'wk_a1',
+              title: 'Weekend Brunch: 3-Egg Scramble & Cottage Cheese (~35g protein)',
+              desc: 'Heat olive oil, wilt spinach + cherry tomatoes 1 min, crack 3 eggs + salt/pepper, stir 2–3 mins. Serve with 100g cottage cheese.',
+              timers: [{ id: 'wk_scramble', label: 'Scramble', defaultSec: 3 * 60 }]
+            },
+            {
+              id: 'wk_a2',
+              title: 'Steak & Air-Fryer Baby Potatoes (~45g+ protein)',
+              desc: 'Halve 250g baby potatoes, toss in oil/salt/pepper/garlic, air-fry 200°C 18–20 mins. Sear oiled/seasoned steak 2–3 mins per side in hot pan, rest 3 mins. Microwave broccoli 2–3 mins.',
+              timers: [
+                { id: 'wk_potatoes', label: 'Baby Potatoes (200°C)', defaultSec: 19 * 60 },
+                { id: 'wk_sear', label: 'Steak Sear (Per Side)', defaultSec: 3 * 60 },
+                { id: 'wk_rest', label: 'Steak Rest', defaultSec: 3 * 60 }
+              ]
+            },
+            {
+              id: 'wk_a3',
+              title: 'Quick Spiced Beef Bowl (2 meals, ~55g/bowl)',
+              desc: 'Brown 500g 5% beef mince 6–8 mins. Stir in 1 tsp cumin, 1 tsp paprika, 1 tsp garlic powder, salt/pepper, 1 passata/chopped tomatoes. Simmer 5–6 mins. Serve half over ½ pouch rice, box rest for Sunday.',
+              timers: [
+                { id: 'wk_beef', label: 'Brown Beef', defaultSec: 7 * 60 },
+                { id: 'wk_simmer', label: 'Simmer Sauce', defaultSec: 6 * 60 }
+              ]
+            }
+          ]
+        },
+        optionB: {
+          title: 'Weekend Option B: Zero-Waste Freezer Buffer',
+          subtitle: 'Zero-waste backups for unpredictable weekend plans',
+          steps: [
+            {
+              id: 'wk_b1',
+              title: 'Air-Fryer Frozen Fish & Rice (~40g+ protein)',
+              desc: 'Brush 1–2 frozen cod/haddock/salmon fillets with oil, salt, pepper, garlic. Air-fry from frozen at 190°C for 14–16 mins. Microwave ½ pouch rice (2m) + veg (2–3m).',
+              timers: [{ id: 'wk_fish', label: 'Frozen Fish (190°C)', defaultSec: 15 * 60 }]
+            },
+            {
+              id: 'wk_b2',
+              title: '3-Min Tinned Fish & Egg Bowl (~45g protein)',
+              desc: 'Microwave ½ pouch rice, top with 1 drained tin mackerel/tuna, 2 boiled/fried eggs, pepper, lemon/lime or soy.',
+              timers: [{ id: 'wk_rice', label: 'Microwave Rice', defaultSec: 2 * 60 }]
+            },
+            {
+              id: 'wk_b3',
+              title: 'Backup Skyr Bowl (~35g protein)',
+              desc: '250g Milbona Skyr + leftover frozen berries + 1 tbsp peanut butter.',
+              timers: []
+            }
+          ]
+        }
+      }
+    };
+
+    // =========================================================================
+    // 2. STATE & PERSISTENCE (localStorage)
+    // =========================================================================
+    const STORAGE_KEYS = {
+      checkedSteps: 'sp_checked_steps_v1',
+      checkedBoxes: 'sp_checked_boxes_v1',
+      customDefaults: 'sp_custom_timer_defaults_v1'
+    };
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    let checkedSteps = loadJSON(STORAGE_KEYS.checkedSteps, {});
+    let checkedBoxes = loadJSON(STORAGE_KEYS.checkedBoxes, {});
+    let customTimerDefaults = loadJSON(STORAGE_KEYS.customDefaults, {}); // { timerId: seconds }
+
+    // Active tab & weekend sub-option
+    let autoWeekId = 'week1';
+    let isPreAnchor = false;
+    let activeTab = 'week1';
+    let weekendOption = 'optionA';
+
+    // Track which inline timers have their "Edit" drawer expanded
+    let openEditTimers = {};
+
+    // Runtime timers map:
+    // timerId -> { id, label, defaultSec, remainingSec, running, finished, hasStarted, isCustom }
+    let timers = {};
+    let customTimerCounter = 1;
+
+    // Wake Lock reference
+    let wakeLockSentinel = null;
+
+    // Web Audio context (lazily initialized on first user interaction)
+    let audioCtx = null;
+
+    // =========================================================================
+    // 3. AUTO-ROTATION DATE LOGIC (Anchor: Sat Jan 9, 2027 = Week 1)
+    // =========================================================================
+    function computeAutoWeek() {
+      const now = new Date();
+      // Normalize both dates to local midnight for clean day difference
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const anchorMidnight = new Date(2027, 0, 9); // Jan 9, 2027 (month is 0-indexed)
+
+      const diffMs = todayMidnight.getTime() - anchorMidnight.getTime();
+      const daysSince = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+      if (daysSince < 0) {
+        isPreAnchor = true;
+        autoWeekId = 'week1';
+      } else {
+        isPreAnchor = false;
+        const weekIndex = Math.floor(daysSince / 7) % 3;
+        autoWeekId = ['week1', 'week2', 'week3'][weekIndex];
+      }
+
+      // Format live date in header
+      const dateStr = now.toLocaleDateString('en-GB', {
+        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+      });
+      document.getElementById('live-date').textContent = dateStr;
+
+      const badge = document.getElementById('auto-week-badge');
+      if (isPreAnchor) {
+        badge.textContent = 'Starts Jan 9 • W1';
+      } else {
+        const num = autoWeekId.replace('week', '');
+        badge.textContent = `Auto: Week ${num}`;
+      }
+    }
+
+    // =========================================================================
+    // 4. TIMER ENGINE + WEB AUDIO CHIME
+    // =========================================================================
+    function initAllStepTimers() {
+      const collect = (steps) => {
+        steps.forEach(step => {
+          step.timers.forEach(t => {
+            const savedDefault = customTimerDefaults[t.id] ?? t.defaultSec;
+            if (!timers[t.id]) {
+              timers[t.id] = {
+                id: t.id,
+                label: t.label,
+                baseSec: t.defaultSec,
+                defaultSec: savedDefault,
+                remainingSec: savedDefault,
+                running: false,
+                finished: false,
+                hasStarted: false,
+                isCustom: false
+              };
+            }
+          });
+        });
+      };
+
+      collect(PREP_DATA.week1.steps);
+      collect(PREP_DATA.week2.steps);
+      collect(PREP_DATA.week3.steps);
+      collect(PREP_DATA.weekend.optionA.steps);
+      collect(PREP_DATA.weekend.optionB.steps);
+    }
+
+    function formatTime(totalSec) {
+      const clamped = Math.max(0, Math.floor(totalSec));
+      const m = Math.floor(clamped / 60);
+      const s = clamped % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function playChime() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        // Pleasant 3-note warm kitchen chime (C5 -> E5 -> G5)
+        const notes = [523.25, 659.25, 783.99];
+        const now = audioCtx.currentTime;
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.75);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.8);
+        });
+      } catch (e) {
+        // Fallback silently if audio blocked
+      }
+    }
+
+    // 1-second global tick for all running timers
+    setInterval(() => {
+      let changed = false;
+      Object.values(timers).forEach(t => {
+        if (t.running && t.remainingSec > 0) {
+          t.remainingSec -= 1;
+          changed = true;
+          if (t.remainingSec === 0) {
+            t.running = false;
+            t.finished = true;
+            playChime();
+            showToast(`Timer done: ${t.label}`);
+          }
+        }
+      });
+      if (changed) {
+        updateTimerDisplaysOnly();
+        renderActiveTimersBar();
+      }
+    }, 1000);
+
+    function toggleTimer(timerId) {
+      const t = timers[timerId];
+      if (!t) return;
+
+      // Unlock Web Audio on user tap
+      if (!audioCtx) {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        } catch (e) {}
+      }
+
+      if (t.finished) {
+        dismissOrResetTimer(timerId);
+        return;
+      }
+
+      if (t.remainingSec <= 0) {
+        t.remainingSec = t.defaultSec;
+      }
+
+      t.running = !t.running;
+      t.hasStarted = true;
+      renderSteps();
+      renderActiveTimersBar();
+    }
+
+    function adjustTimer(timerId, deltaSec) {
+      const t = timers[timerId];
+      if (!t) return;
+      t.remainingSec = Math.max(10, t.remainingSec + deltaSec);
+      if (t.finished && t.remainingSec > 0) {
+        t.finished = false;
+      }
+      renderSteps();
+      renderActiveTimersBar();
+    }
+
+    function resetTimer(timerId) {
+      const t = timers[timerId];
+      if (!t) return;
+      t.running = false;
+      t.finished = false;
+      t.hasStarted = false;
+      t.remainingSec = t.defaultSec;
+      renderSteps();
+      renderActiveTimersBar();
+    }
+
+    function dismissOrResetTimer(timerId) {
+      const t = timers[timerId];
+      if (!t) return;
+      if (t.isCustom) {
+        delete timers[timerId];
+      } else {
+        t.running = false;
+        t.finished = false;
+        t.hasStarted = false;
+        t.remainingSec = t.defaultSec;
+      }
+      renderSteps();
+      renderActiveTimersBar();
+    }
+
+    function saveTimerAsDefault(timerId) {
+      const t = timers[timerId];
+      if (!t) return;
+      t.defaultSec = t.remainingSec;
+      customTimerDefaults[timerId] = t.remainingSec;
+      saveJSON(STORAGE_KEYS.customDefaults, customTimerDefaults);
+      openEditTimers[timerId] = false;
+      renderSteps();
+      showToast(`Saved ${formatTime(t.defaultSec)} as default for "${t.label}"`);
+    }
+
+    function toggleTimerEdit(timerId) {
+      openEditTimers[timerId] = !openEditTimers[timerId];
+      renderSteps();
+    }
+
+    // Fast DOM update for ticking numbers so buttons don't lose tap state
+    function updateTimerDisplaysOnly() {
+      Object.values(timers).forEach(t => {
+        const el = document.getElementById(`inline-time-${t.id}`);
+        if (el) el.textContent = formatTime(t.remainingSec);
+        if (t.finished) {
+          // Re-render full step card when it transitions to finished
+          renderSteps();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. CUSTOM TIMER MODAL
+    // =========================================================================
+    function openCustomTimerModal() {
+      document.getElementById('custom-timer-modal').classList.remove('hidden');
+      document.getElementById('custom-timer-label').focus();
+    }
+
+    function closeCustomTimerModal() {
+      document.getElementById('custom-timer-modal').classList.add('hidden');
+    }
+
+    function setCustomModalPreset(m, s) {
+      document.getElementById('custom-timer-mins').value = m;
+      document.getElementById('custom-timer-secs').value = s;
+    }
+
+    function startCustomTimerFromModal() {
+      const labelInput = document.getElementById('custom-timer-label').value.trim() || 'Kitchen Timer';
+      const mins = Math.max(0, parseInt(document.getElementById('custom-timer-mins').value, 10) || 0);
+      const secs = Math.max(0, Math.min(59, parseInt(document.getElementById('custom-timer-secs').value, 10) || 0));
+      const total = mins * 60 + secs;
+
+      if (total <= 0) {
+        showToast('Please enter a duration greater than 0 seconds');
+        return;
+      }
+
+      const id = `custom_${customTimerCounter++}`;
+      timers[id] = {
+        id,
+        label: labelInput,
+        baseSec: total,
+        defaultSec: total,
+        remainingSec: total,
+        running: true,
+        finished: false,
+        hasStarted: true,
+        isCustom: true
+      };
+
+      closeCustomTimerModal();
+      renderActiveTimersBar();
+      showToast(`Started ${labelInput} (${formatTime(total)})`);
+    }
+
+    // =========================================================================
+    // 6. SCREEN WAKE LOCK API
+    // =========================================================================
+    async function toggleWakeLock() {
+      const btn = document.getElementById('wakelock-btn');
+      const dot = document.getElementById('wakelock-dot');
+      const label = document.getElementById('wakelock-label');
+
+      if (!('wakeLock' in navigator)) {
+        showToast('Screen Wake Lock is not supported in this browser');
+        return;
+      }
+
+      if (wakeLockSentinel) {
+        try {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        } catch (e) {}
+        dot.className = 'w-2 h-2 rounded-full bg-kitchen-muted/50';
+        btn.classList.remove('border-kitchen-sage/50', 'bg-kitchen-sageDark/50', 'text-kitchen-sage');
+        btn.classList.add('border-kitchen-border', 'bg-kitchen-card', 'text-kitchen-muted');
+        label.textContent = 'Keep Awake';
+        showToast('Screen sleep restored');
+        return;
+      }
+
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        dot.className = 'w-2 h-2 rounded-full bg-kitchen-sage animate-pulse';
+        btn.classList.remove('border-kitchen-border', 'bg-kitchen-card', 'text-kitchen-muted');
+        btn.classList.add('border-kitchen-sage/50', 'bg-kitchen-sageDark/50', 'text-kitchen-sage');
+        label.textContent = 'Screen Awake';
+        showToast('Screen will stay awake while prepping');
+
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+          dot.className = 'w-2 h-2 rounded-full bg-kitchen-muted/50';
+          btn.classList.remove('border-kitchen-sage/50', 'bg-kitchen-sageDark/50', 'text-kitchen-sage');
+          btn.classList.add('border-kitchen-border', 'bg-kitchen-card', 'text-kitchen-muted');
+          label.textContent = 'Keep Awake';
+        });
+      } catch (err) {
+        showToast('Could not enable Keep Awake on this device');
+      }
+    }
+
+    // =========================================================================
+    // 7. CONFIRMATION MODALS & RESET ACTIONS
+    // =========================================================================
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-desc').textContent = desc;
+      const actionBtn = document.getElementById('confirm-modal-action');
+      actionBtn.onclick = () => {
+        onConfirm();
+        closeConfirmModal();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    function openResetConfirmModal() {
+      const label = activeTab === 'weekend' ? 'Weekend' : PREP_DATA[activeTab].tabLabel;
+      openConfirmModal(
+        `Reset ${label} Prep?`,
+        'This clears all ticked steps and packed boxes for the current tab so you can start fresh.',
+        () => {
+          if (activeTab === 'weekend') {
+            PREP_DATA.weekend.optionA.steps.forEach(s => delete checkedSteps[s.id]);
+            PREP_DATA.weekend.optionB.steps.forEach(s => delete checkedSteps[s.id]);
+          } else {
+            PREP_DATA[activeTab].steps.forEach(s => delete checkedSteps[s.id]);
+            PREP_DATA[activeTab].boxes.forEach(b => delete checkedBoxes[b.id]);
+          }
+          saveJSON(STORAGE_KEYS.checkedSteps, checkedSteps);
+          saveJSON(STORAGE_KEYS.checkedBoxes, checkedBoxes);
+          renderAll();
+          showToast(`${label} checklist reset`);
+        }
+      );
+    }
+
+    function openResetDefaultsModal() {
+      openConfirmModal(
+        'Reset All Default Times?',
+        'This restores every recipe timer back to its original recommended duration.',
+        () => {
+          customTimerDefaults = {};
+          saveJSON(STORAGE_KEYS.customDefaults, customTimerDefaults);
+          Object.values(timers).forEach(t => {
+            if (!t.isCustom) {
+              t.defaultSec = t.baseSec;
+              if (!t.running && !t.hasStarted) {
+                t.remainingSec = t.baseSec;
+              }
+            }
+          });
+          renderSteps();
+          showToast('All timer defaults restored');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 8. UI INTERACTIONS & RENDERING
+    // =========================================================================
+    function setActiveTab(tabId) {
+      activeTab = tabId;
+      renderAll();
+    }
+
+    function setWeekendOption(opt) {
+      weekendOption = opt;
+      renderAll();
+    }
+
+    function toggleStepDone(stepId) {
+      checkedSteps[stepId] = !checkedSteps[stepId];
+      saveJSON(STORAGE_KEYS.checkedSteps, checkedSteps);
+      renderSteps();
+    }
+
+    function toggleBoxDone(boxId) {
+      checkedBoxes[boxId] = !checkedBoxes[boxId];
+      saveJSON(STORAGE_KEYS.checkedBoxes, checkedBoxes);
+      renderRightColumn();
+    }
+
+    function toggleDailyBasics() {
+      const content = document.getElementById('basics-content');
+      const chevron = document.getElementById('basics-chevron');
+      content.classList.toggle('hidden');
+      chevron.classList.toggle('rotate-180');
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 2600);
+    }
+
+    function renderTabs() {
+      const tabs = [
+        { id: 'week1', label: 'Week 1: Italian' },
+        { id: 'week2', label: 'Week 2: BBQ & Mex' },
+        { id: 'week3', label: 'Week 3: Soy & Ginger' },
+        { id: 'weekend', label: 'Weekend' }
+      ];
+
+      const container = document.getElementById('week-tabs');
+      container.innerHTML = tabs.map(tab => {
+        const isActive = activeTab === tab.id;
+        const isThisWeek = autoWeekId === tab.id;
+
+        const baseClasses = 'min-h-[46px] px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all border';
+        const stateClasses = isActive
+          ? 'bg-kitchen-sage text-kitchen-bg border-kitchen-sage shadow-sm'
+          : 'bg-kitchen-card text-kitchen-text border-kitchen-border hover:bg-kitchen-elevated';
+
+        const dotHtml = isThisWeek
+          ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${isActive ? 'bg-kitchen-bg/20 text-kitchen-bg' : 'bg-kitchen-sageDark text-kitchen-sage'}">
+               <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-kitchen-bg' : 'bg-kitchen-sage'}"></span>
+               This Week
+             </span>`
+          : '';
+
+        return `
+          <button type="button" onclick="setActiveTab('${tab.id}')" class="${baseClasses} ${stateClasses}">
+            <span class="truncate">${tab.label}</span>
+            ${dotHtml}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderActiveTimersBar() {
+      const bar = document.getElementById('active-timers-bar');
+      const list = document.getElementById('active-timers-list');
+
+      const activeList = Object.values(timers).filter(t => t.running || t.hasStarted || t.finished);
+
+      if (activeList.length === 0) {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      list.innerHTML = activeList.map(t => {
+        const isFinished = t.finished;
+        const cardStyle = isFinished
+          ? 'bg-kitchen-amberDark border-kitchen-amber timer-finished-pulse'
+          : 'bg-kitchen-card border-kitchen-border';
+
+        return `
+          <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl border ${cardStyle}">
+            <div class="min-w-0">
+              <div class="text-[11px] font-semibold ${isFinished ? 'text-kitchen-amber' : 'text-kitchen-muted'} truncate max-w-[160px]">
+                ${t.label}
+              </div>
+              <div class="font-mono text-xl font-bold leading-tight ${isFinished ? 'text-kitchen-amber' : 'text-kitchen-text'}">
+                ${isFinished ? '00:00' : formatTime(t.remainingSec)}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              ${isFinished ? `
+                <button type="button" onclick="dismissOrResetTimer('${t.id}')"
+                  class="min-h-[40px] px-3.5 rounded-lg bg-kitchen-amber text-kitchen-bg text-xs font-bold hover:brightness-110">
+                  Done / Dismiss
+                </button>
+              ` : `
+                <button type="button" onclick="toggleTimer('${t.id}')"
+                  class="min-h-[40px] min-w-[40px] px-3 rounded-lg ${t.running ? 'bg-kitchen-amber/20 text-kitchen-amber border border-kitchen-amber/40' : 'bg-kitchen-sage text-kitchen-bg'} text-xs font-bold">
+                  ${t.running ? 'Pause' : 'Resume'}
+                </button>
+                <button type="button" onclick="adjustTimer('${t.id}', 60)"
+                  class="min-h-[40px] px-2.5 rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs font-mono font-semibold text-kitchen-text hover:border-kitchen-sage">
+                  +1m
+                </button>
+                <button type="button" onclick="dismissOrResetTimer('${t.id}')" title="Reset / Dismiss"
+                  class="min-h-[40px] min-w-[40px] rounded-lg bg-kitchen-elevated border border-kitchen-border text-xs text-kitchen-muted hover:text-kitchen-text flex items-center justify-center">
+                  ✕
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSteps() {
+      const isWeekend = activeTab === 'weekend';
+      const dataObj = isWeekend ? PREP_DATA.weekend[weekendOption] : PREP_DATA[activeTab];
+
+      document.getElementById('left-section-title').textContent = dataObj.title;
+      document.getElementById('left-section-subtitle').textContent = dataObj.subtitle;
+
+      // Weekend sub-toggle visibility & styling
+      const subtoggle = document.getElementById('weekend-subtoggle');
+      if (isWeekend) {
+        subtoggle.classList.remove('hidden');
+        const btnA = document.getElementById('wknd-btn-a');
+        const btnB = document.getElementById('wknd-btn-b');
+        btnA.className = `min-h-[44px] rounded-xl text-sm font-semibold transition-all ${weekendOption === 'optionA' ? 'bg-kitchen-sage text-kitchen-bg' : 'text-kitchen-muted hover:text-kitchen-text'}`;
+        btnB.className = `min-h-[44px] rounded-xl text-sm font-semibold transition-all ${weekendOption === 'optionB' ? 'bg-kitchen-sage text-kitchen-bg' : 'text-kitchen-muted hover:text-kitchen-text'}`;
+      } else {
+        subtoggle.classList.add('hidden');
+      }
+
+      // Progress pill
+      const totalSteps = dataObj.steps.length;
+      const doneSteps = dataObj.steps.filter(s => checkedSteps[s.id]).length;
+      document.getElementById('step-progress-pill').textContent = `${doneSteps} / ${totalSteps} done`;
+
+      // Render step cards
+      const container = document.getElementById('steps-container');
+      container.innerHTML = dataObj.steps.map((step, index) => {
+        const isDone = !!checkedSteps[step.id];
+
+        const timersHtml = step.timers.length > 0 ? `
+          <div class="mt-3.5 pt-3.5 border-t border-kitchen-border/80 space-y-2.5">
+            ${step.timers.map(st => {
+              const t = timers[st.id];
+              const isEditing = !!openEditTimers[t.id];
+              const isCustomSaved = customTimerDefaults[t.id] !== undefined && customTimerDefaults[t.id] !== t.baseSec;
+
+              const widgetBorder = t.finished
+                ? 'border-kitchen-amber bg-kitchen-amberDark/70 timer-finished-pulse'
+                : t.running
+                  ? 'border-kitchen-amber/50 bg-kitchen-amberDark/25'
+                  : 'border-kitchen-border bg-kitchen-bg/70';
+
+              return `
+                <div class="rounded-xl border p-3 ${widgetBorder}">
+                  <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <!-- Timer Label & Monospace Readout -->
+                    <div class="flex items-center gap-3">
+                      <span id="inline-time-${t.id}" class="font-mono text-xl sm:text-2xl font-bold ${t.finished || t.running ? 'text-kitchen-amber' : 'text-kitchen-text'}">
+                        ${formatTime(t.remainingSec)}
+                      </span>
+                      <div>
+                        <div class="text-xs sm:text-sm font-semibold text-kitchen-text leading-tight">${t.label}</div>
+                        ${isCustomSaved ? `<span class="text-[10px] font-medium text-kitchen-sage">Custom default saved</span>` : ''}
+                      </div>
+                    </div>
+
+                    <!-- Primary Timer Controls -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onclick="adjustTimer('${t.id}', -60)"
+                        class="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-kitchen-elevated border border-kitchen-border text-xs font-mono font-semibold text-kitchen-muted hover:text-kitchen-text hover:border-kitchen-sage">
+                        -1m
+                      </button>
+                      <button type="button" onclick="adjustTimer('${t.id}', 60)"
+                        class="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-kitchen-elevated border border-kitchen-border text-xs font-mono font-semibold text-kitchen-muted hover:text-kitchen-text hover:border-kitchen-sage">
+                        +1m
+                      </button>
+
+                      <button type="button" onclick="toggleTimer('${t.id}')"
+                        class="min-h-[44px] px-4 rounded-xl text-sm font-bold transition-colors ${
+                          t.finished
+                            ? 'bg-kitchen-amber text-kitchen-bg'
+                            : t.running
+                              ? 'bg-kitchen-amber/20 text-kitchen-amber border border-kitchen-amber/50'
+                              : 'bg-kitchen-sage text-kitchen-bg hover:brightness-110'
+                        }">
+                        ${t.finished ? 'Done' : t.running ? 'Pause' : 'Start'}
+                      </button>
+
+                      <button type="button" onclick="resetTimer('${t.id}')" title="Reset Timer"
+                        class="min-h-[44px] min-w-[44px] rounded-xl bg-kitchen-elevated border border-kitchen-border text-kitchen-muted hover:text-kitchen-text flex items-center justify-center">
+                        ↺
+                      </button>
+
+                      <button type="button" onclick="toggleTimerEdit('${t.id}')"
+                        class="min-h-[44px] px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                          isEditing
+                            ? 'bg-kitchen-sageDark border-kitchen-sage/50 text-kitchen-sage'
+                            : 'bg-kitchen-elevated border-kitchen-border text-kitchen-muted hover:text-kitchen-text'
+                        }">
+                        Edit
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Expandable Fine-Tune & Save Default Drawer -->
+                  ${isEditing ? `
+                    <div class="mt-3 pt-3 border-t border-kitchen-border/70 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="adjustTimer('${t.id}', -60)" class="min-h-[40px] px-3 rounded-lg bg-kitchen-card border border-kitchen-border text-xs font-mono text-kitchen-text">-1m</button>
+                        <button type="button" onclick="adjustTimer('${t.id}', -10)" class="min-h-[40px] px-3 rounded-lg bg-kitchen-card border border-kitchen-border text-xs font-mono text-kitchen-text">-10s</button>
+                        <button type="button" onclick="adjustTimer('${t.id}', 10)" class="min-h-[40px] px-3 rounded-lg bg-kitchen-card border border-kitchen-border text-xs font-mono text-kitchen-text">+10s</button>
+                        <button type="button" onclick="adjustTimer('${t.id}', 60)" class="min-h-[40px] px-3 rounded-lg bg-kitchen-card border border-kitchen-border text-xs font-mono text-kitchen-text">+1m</button>
+                      </div>
+                      <button type="button" onclick="saveTimerAsDefault('${t.id}')"
+                        class="min-h-[40px] px-3.5 rounded-lg bg-kitchen-sageDark border border-kitchen-sage/50 text-xs font-semibold text-kitchen-sage hover:bg-kitchen-sage hover:text-kitchen-bg transition-colors">
+                        Save ${formatTime(t.remainingSec)} as Default
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+          <article class="rounded-2xl bg-kitchen-card border border-kitchen-border p-4 sm:p-5 transition-opacity ${isDone ? 'opacity-55' : ''}">
+            <!-- Clickable Header Row to Toggle Done -->
+            <div onclick="toggleStepDone('${step.id}')" class="flex items-start gap-3.5 cursor-pointer select-none">
+              <button type="button" aria-label="Mark step done"
+                class="mt-0.5 w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 transition-colors ${
+                  isDone
+                    ? 'bg-kitchen-sage border-kitchen-sage text-kitchen-bg'
+                    : 'bg-kitchen-bg border-kitchen-border text-transparent hover:border-kitchen-sage'
+                }">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </button>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono font-bold text-kitchen-sage">STEP ${index + 1}</span>
+                </div>
+                <h3 class="text-base sm:text-lg font-bold text-kitchen-text leading-snug ${isDone ? 'line-through text-kitchen-muted' : ''}">
+                  ${step.title}
+                </h3>
+                <p class="mt-1.5 text-sm sm:text-[15px] text-kitchen-muted leading-relaxed ${isDone ? 'line-through' : ''}">
+                  ${step.desc}
+                </p>
+              </div>
+            </div>
+
+            ${timersHtml}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderRightColumn() {
+      const assemblyCard = document.getElementById('assembly-card');
+      const oatsCard = document.getElementById('oats-card');
+
+      if (activeTab === 'weekend') {
+        assemblyCard.classList.add('hidden');
+        oatsCard.classList.add('hidden');
+        return;
+      }
+
+      assemblyCard.classList.remove('hidden');
+      oatsCard.classList.remove('hidden');
+
+      const weekData = PREP_DATA[activeTab];
+      document.getElementById('oats-topping-text').textContent = weekData.oatsTopping;
+
+      // Calculate packed box count
+      const packedBoxes = weekData.boxes.reduce((sum, b) => sum + (checkedBoxes[b.id] ? b.count : 0), 0);
+      document.getElementById('box-progress-pill').textContent = `${packedBoxes} / 10 boxes`;
+
+      const list = document.getElementById('assembly-list');
+      list.innerHTML = weekData.boxes.map(box => {
+        const isPacked = !!checkedBoxes[box.id];
+        return `
+          <div onclick="toggleBoxDone('${box.id}')"
+            class="p-4 sm:p-5 cursor-pointer select-none hover:bg-kitchen-elevated/40 transition-all ${isPacked ? 'opacity-50' : ''}">
+            <div class="flex items-start gap-3">
+              <div class="mt-0.5 w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
+                isPacked
+                  ? 'bg-kitchen-sage border-kitchen-sage text-kitchen-bg'
+                  : 'bg-kitchen-bg border-kitchen-border text-transparent'
+              }">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-kitchen-sageDark text-kitchen-sage font-mono text-xs font-bold">
+                    ${box.count}×
+                  </span>
+                  <h4 class="text-sm sm:text-base font-bold text-kitchen-text ${isPacked ? 'line-through' : ''}">
+                    ${box.name}
+                  </h4>
+                  <span class="px-2 py-0.5 rounded-md bg-kitchen-elevated border border-kitchen-border text-[11px] font-semibold text-kitchen-muted">
+                    ${box.protein}
+                  </span>
+                  ${box.tag ? `
+                    <span class="px-2 py-0.5 rounded-md bg-kitchen-amberDark text-kitchen-amber border border-kitchen-amber/40 text-[11px] font-semibold">
+                      ${box.tag}
+                    </span>
+                  ` : ''}
+                </div>
+
+                <div class="space-y-1 text-xs sm:text-sm text-kitchen-muted leading-relaxed">
+                  <div><span class="text-kitchen-text/80 font-medium">Main:</span> ${box.main}</div>
+                  <div><span class="text-kitchen-text/80 font-medium">Divider:</span> ${box.divider}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderTabs();
+      renderSteps();
+      renderRightColumn();
+      renderActiveTimersBar();
+    }
+
+    // =========================================================================
+    // 9. INITIALIZE APP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      computeAutoWeek();
+      activeTab = autoWeekId;
+      initAllStepTimers();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
